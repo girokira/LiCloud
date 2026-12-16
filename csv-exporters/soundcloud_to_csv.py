@@ -24,6 +24,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
+import pathlib
 import re
 import sys
 import urllib.error
@@ -184,28 +186,57 @@ def hydrate_playlist_tracks(playlist_obj: dict, client_id: str) -> list[dict]:
     return [resolved[tid] for tid in ordered_ids if tid in resolved]
 
 
-def export_to_licloud_csv(tracks: list[dict], out_path: str, playlist_name: str) -> int:
-    written = 0
-    with open(out_path, "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
-        writer.writerow(["artist", "title", "genre", "year", "duration_ms", "is_podcast", "playlists"])
+def make_part_path(out_path: str, part_index: int, total_parts: int) -> str:
+    p = pathlib.Path(out_path)
+    width = max(2, len(str(total_parts)))
+    suffix = p.suffix or ".csv"
+    return str(p.with_name(f"{p.stem}_part{part_index:0{width}d}{suffix}"))
 
-        for tr in tracks:
-            raw_title = (tr.get("title") or "").strip()
-            if not raw_title:
-                continue
-            uploader = ((tr.get("user") or {}).get("username") or "").strip()
-            artist, title = split_artist_title(raw_title, uploader)
-            genre = (tr.get("genre") or "Music").strip() or "Music"
-            created_at = str(tr.get("release_date") or tr.get("created_at") or "")
-            year = created_at[:4] if len(created_at) >= 4 and created_at[:4].isdigit() else "2026"
-            duration_ms = int(tr.get("full_duration") or tr.get("duration") or 0)
-            is_podcast = "true" if duration_ms >= 15 * 60 * 1000 else "false"
 
-            writer.writerow([artist, title, genre, year, duration_ms, is_podcast, playlist_name])
-            written += 1
+def export_to_licloud_csv(
+    tracks: list[dict],
+    out_path: str,
+    playlist_name: str,
+    chunk_size: int = 200,
+) -> tuple[int, list[tuple[str, int]]]:
+    header = ["artist", "title", "genre", "year", "duration_ms", "is_podcast", "playlists"]
+    rows: list[list[object]] = []
 
-    return written
+    for tr in tracks:
+        raw_title = (tr.get("title") or "").strip()
+        if not raw_title:
+            continue
+        uploader = ((tr.get("user") or {}).get("username") or "").strip()
+        artist, title = split_artist_title(raw_title, uploader)
+        genre = (tr.get("genre") or "Music").strip() or "Music"
+        created_at = str(tr.get("release_date") or tr.get("created_at") or "")
+        year = created_at[:4] if len(created_at) >= 4 and created_at[:4].isdigit() else "2026"
+        duration_ms = int(tr.get("full_duration") or tr.get("duration") or 0)
+        is_podcast = "true" if duration_ms >= 15 * 60 * 1000 else "false"
+        rows.append([artist, title, genre, year, duration_ms, is_podcast, playlist_name])
+
+    if not rows:
+        return 0, []
+
+    if chunk_size <= 0 or len(rows) <= chunk_size:
+        with open(out_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(header)
+            writer.writerows(rows)
+        return len(rows), [(out_path, len(rows))]
+
+    total_parts = math.ceil(len(rows) / chunk_size)
+    written_files: list[tuple[str, int]] = []
+    for idx in range(total_parts):
+        chunk = rows[idx * chunk_size : (idx + 1) * chunk_size]
+        part_path = make_part_path(out_path, idx + 1, total_parts)
+        with open(part_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(header)
+            writer.writerows(chunk)
+        written_files.append((part_path, len(chunk)))
+
+    return len(rows), written_files
 
 
 def sanitize_filename(name: str) -> str:
@@ -229,6 +260,12 @@ def main() -> None:
         "--playlist",
         default="",
         help="Название плейлиста для колонки playlists в LiCloud",
+    )
+    parser.add_argument(
+        "--chunk-size",
+        type=int,
+        default=200,
+        help="Максимум треков в одном CSV-файле (по умолчанию 200; 0 — сохранить одним файлом)",
     )
     parser.add_argument("--client-id", default="", help="Свой SoundCloud client_id (необязательно)")
     args = parser.parse_args()
@@ -269,8 +306,13 @@ def main() -> None:
             raise RuntimeError(f"Неподдерживаемый объект SoundCloud (kind={kind}).")
 
         out_path = args.output.strip() or default_out
-        count = export_to_licloud_csv(tracks, out_path, playlist_col)
-        print(f"Готово! Выгружено треков: {count} -> {out_path}")
+        count, files = export_to_licloud_csv(tracks, out_path, playlist_col, chunk_size=args.chunk_size)
+        if len(files) == 1:
+            print(f"Готово! Выгружено треков: {count} -> {files[0][0]}")
+        else:
+            print(f"Готово! Выгружено треков: {count}, разбито на {len(files)} частей:")
+            for fp, cnt in files:
+                print(f"  - {fp} ({cnt} треков)")
     except urllib.error.HTTPError as e:
         print(f"Ошибка HTTP {e.code}: {e.reason} (проверьте VPN и публичность профиля/плейлиста)", file=sys.stderr)
         sys.exit(1)

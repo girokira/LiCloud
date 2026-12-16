@@ -25,6 +25,8 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
+import pathlib
 import re
 import sys
 import urllib.error
@@ -289,28 +291,59 @@ def load_from_local_file(path: str, playlist_override: str) -> list[TrackRow]:
     raise ValueError("Неизвестная структура файла. Ожидается YourLibrary.json, Playlist1.json или Exportify CSV.")
 
 
-def write_licloud_csv(rows: list[TrackRow], out_path: str) -> int:
+def make_part_path(out_path: str, part_index: int, total_parts: int) -> str:
+    p = pathlib.Path(out_path)
+    width = max(2, len(str(total_parts)))
+    suffix = p.suffix or ".csv"
+    return str(p.with_name(f"{p.stem}_part{part_index:0{width}d}{suffix}"))
+
+
+def write_licloud_csv(
+    rows: list[TrackRow],
+    out_path: str,
+    chunk_size: int = 200,
+) -> tuple[int, list[tuple[str, int]]]:
+    header = ["artist", "title", "genre", "year", "duration_ms", "is_podcast", "playlists"]
     seen: set[tuple[str, str, str]] = set()
-    written = 0
-    with open(out_path, "w", encoding="utf-8-sig", newline="") as f:
-        writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
-        writer.writerow(["artist", "title", "genre", "year", "duration_ms", "is_podcast", "playlists"])
-        for r in rows:
-            key = (r.artist.lower(), r.title.lower(), r.playlists.lower())
-            if key in seen or not r.title:
-                continue
-            seen.add(key)
-            writer.writerow([
-                r.artist,
-                r.title,
-                r.genre,
-                r.year,
-                r.duration_ms,
-                "true" if r.is_podcast else "false",
-                r.playlists,
-            ])
-            written += 1
-    return written
+    unique_rows: list[list[object]] = []
+
+    for r in rows:
+        key = (r.artist.lower(), r.title.lower(), r.playlists.lower())
+        if key in seen or not r.title:
+            continue
+        seen.add(key)
+        unique_rows.append([
+            r.artist,
+            r.title,
+            r.genre,
+            r.year,
+            r.duration_ms,
+            "true" if r.is_podcast else "false",
+            r.playlists,
+        ])
+
+    if not unique_rows:
+        return 0, []
+
+    if chunk_size <= 0 or len(unique_rows) <= chunk_size:
+        with open(out_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(header)
+            writer.writerows(unique_rows)
+        return len(unique_rows), [(out_path, len(unique_rows))]
+
+    total_parts = math.ceil(len(unique_rows) / chunk_size)
+    written_files: list[tuple[str, int]] = []
+    for idx in range(total_parts):
+        chunk = unique_rows[idx * chunk_size : (idx + 1) * chunk_size]
+        part_path = make_part_path(out_path, idx + 1, total_parts)
+        with open(part_path, "w", encoding="utf-8-sig", newline="") as f:
+            writer = csv.writer(f, delimiter=",", quoting=csv.QUOTE_MINIMAL)
+            writer.writerow(header)
+            writer.writerows(chunk)
+        written_files.append((part_path, len(chunk)))
+
+    return len(unique_rows), written_files
 
 
 def sanitize_filename(name: str) -> str:
@@ -330,6 +363,12 @@ def main() -> None:
     )
     parser.add_argument("-o", "--output", default="", help="Путь к выходному CSV-файлу")
     parser.add_argument("--playlist", default="", help="Имя плейлиста для колонки playlists в LiCloud")
+    parser.add_argument(
+        "--chunk-size",
+        type=int,
+        default=200,
+        help="Максимум треков в одном CSV-файле (по умолчанию 200; 0 — сохранить одним файлом)",
+    )
     args = parser.parse_args()
 
     try:
@@ -363,8 +402,13 @@ def main() -> None:
             sys.exit(1)
 
         out_path = args.output.strip() or default_out
-        count = write_licloud_csv(rows, out_path)
-        print(f"Готово! Выгружено треков: {count} -> {out_path}")
+        count, files = write_licloud_csv(rows, out_path, chunk_size=args.chunk_size)
+        if len(files) == 1:
+            print(f"Готово! Выгружено треков: {count} -> {files[0][0]}")
+        else:
+            print(f"Готово! Выгружено треков: {count}, разбито на {len(files)} частей:")
+            for fp, cnt in files:
+                print(f"  - {fp} ({cnt} треков)")
     except urllib.error.HTTPError as e:
         print(f"Ошибка HTTP {e.code}: {e.reason} (проверьте VPN и срок действия --token)", file=sys.stderr)
         sys.exit(1)
