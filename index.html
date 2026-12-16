@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LiCloud — Релиз 2.0</title>
+    <meta name="description" content="Скачать LiCloud 2.0 для Windows, Android и iOS. Автономный музыкальный плеер в стиле Chrome Ice.">
+
+    <!-- Google Fonts: Outfit ExtraBold (800) для логотипа и Inter (400–700) для интерфейса -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@800&display=swap" rel="stylesheet">
+
+    <style>
+        /* =========================================================
+           Дизайн-система «Chrome Ice» — базовые токены и сброс
+           ========================================================= */
+        :root {
+            --bg-base: #07080D;
+            --card-bg-start: #171A27;
+            --card-bg-end: #0D0F18;
+            --card-border: rgba(255, 255, 255, 0.16);
+            --card-border-hover: rgba(255, 255, 255, 0.28);
+            --cyan: #5CE1E6;
+            --violet: #7C6BFF;
+            --text-primary: #FFFFFF;
+            --text-secondary: rgba(255, 255, 255, 0.65);
+            --text-muted: rgba(255, 255, 255, 0.48);
+        }
+
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html {
+            scroll-behavior: smooth;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.5;
+            overflow-x: hidden;
+            position: relative;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* =========================================================
+           Атмосферные фоновые свечения страницы
+           ========================================================= */
+        .page-ambient {
+            position: fixed;
+            inset: 0;
+            z-index: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+
+        .page-ambient::before,
+        .page-ambient::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(120px);
+        }
+
+        /* Мягкое циановое свечение сверху слева */
+        .page-ambient::before {
+            width: 560px;
+            height: 560px;
+            top: -180px;
+            left: -140px;
+            background: radial-gradient(circle, rgba(92, 225, 230, 0.10) 0%, rgba(92, 225, 230, 0) 70%);
+        }
+
+        /* Мягкое фиолетовое свечение снизу справа */
+        .page-ambient::after {
+            width: 620px;
+            height: 620px;
+            bottom: -200px;
+            right: -160px;
+            background: radial-gradient(circle, rgba(124, 107, 255, 0.10) 0%, rgba(124, 107, 255, 0) 70%);
+        }
+
+        /* =========================================================
+           Контейнер страницы и шапка
+           ========================================================= */
+        .container {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 1120px;
+            margin: 0 auto;
+            padding: 64px 20px 48px;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 52px;
+        }
+
+        /* Текстовый логотип LiCloudWordmark */
+        .wordmark {
+            font-family: 'Outfit', sans-serif;
+            font-weight: 800;
+            font-size: clamp(44px, 7vw, 68px);
+            letter-spacing: -0.03em;
+            line-height: 1.05;
+            user-select: none;
+            display: inline-block;
+        }
+
+        .wordmark-li {
+            color: var(--cyan);
+        }
+
+        .wordmark-cloud {
+            color: var(--text-primary);
+        }
+
+        /* Чистая подпись под логотипом без рамок и точек */
+        .release-subtitle {
+            margin-top: 10px;
+            font-size: 16px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            letter-spacing: 0.01em;
+        }
+
+        /* =========================================================
+           Базовая карточка «Chrome Ice» с бликами ::before / ::after
+           ========================================================= */
+        .chrome-ice-card {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(155deg, var(--card-bg-start) 0%, var(--card-bg-end) 100%);
+            border: 1px solid var(--card-border);
+            box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+            transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1),
+                        border-color 0.25s ease,
+                        box-shadow 0.25s ease;
+        }
+
+        .chrome-ice-card::before,
+        .chrome-ice-card::after {
+            content: '';
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 0;
+            filter: blur(48px);
+        }
+
+        /* Верхний левый циановый блик */
+        .chrome-ice-card::before {
+            width: 190px;
+            height: 190px;
+            top: -85px;
+            left: -75px;
+            background: var(--cyan);
+            opacity: 0.34;
+        }
+
+        /* Нижний правый фиолетовый блик */
+        .chrome-ice-card::after {
+            width: 210px;
+            height: 210px;
+            bottom: -95px;
+            right: -80px;
+            background: var(--violet);
+            opacity: 0.26;
+        }
+
+        .chrome-ice-card:hover {
+            transform: translateY(-4px);
+            border-color: var(--card-border-hover);
+            box-shadow: 0 24px 56px rgba(0, 0, 0, 0.56);
+        }
+
+        .card-inner {
+            position: relative;
+            z-index: 1;
+        }
+
+        /* =========================================================
+           Блок скачивания (3 карточки в ряд на десктопе)
+           ========================================================= */
+        .downloads-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 22px;
+            margin-bottom: 84px;
+        }
+
+        .download-card {
+            border-radius: 24px;
+            padding: 28px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .download-card .card-inner {
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+        }
+
+        /* Подсветка автоматически определённой платформы */
+        .download-card.is-detected {
+            border-color: rgba(92, 225, 230, 0.55);
+            box-shadow: 0 18px 48px rgba(0, 0, 0, 0.48),
+                        0 0 28px rgba(92, 225, 230, 0.16);
+        }
+
+        .download-card.is-detected:hover {
+            border-color: rgba(92, 225, 230, 0.78);
+            box-shadow: 0 24px 58px rgba(0, 0, 0, 0.58),
+                        0 0 34px rgba(92, 225, 230, 0.22);
+        }
+
+        .card-top-row {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 22px;
+        }
+
+        /* Стеклянная подложка 48x48 под SVG-иконку платформы */
+        .platform-icon-box {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-primary);
+            flex-shrink: 0;
+        }
+
+        .detected-badge {
+            display: none;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--cyan);
+            background: rgba(92, 225, 230, 0.12);
+            border: 1px solid rgba(92, 225, 230, 0.34);
+            padding: 5px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+
+        .detected-badge.visible {
+            display: inline-flex;
+            align-items: center;
+        }
+
+        .platform-title {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
+            margin-bottom: 10px;
+        }
+
+        .platform-desc {
+            font-size: 14.5px;
+            line-height: 1.55;
+            color: var(--text-secondary);
+            margin-bottom: 28px;
+            flex: 1;
+        }
+
+        .card-actions {
+            margin-top: auto;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+        }
+
+        /* Основная кнопка скачивания */
+        .download-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            width: 100%;
+            min-height: 48px;
+            padding: 12px 18px;
+            border-radius: 14px;
+            text-decoration: none;
+            font-size: 14.5px;
+            font-weight: 600;
+            color: #07080D;
+            background: linear-gradient(135deg, #5CE1E6 0%, #8AEFF3 100%);
+            box-shadow: 0 8px 22px rgba(92, 225, 230, 0.22);
+            transition: transform 0.18s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            cursor: pointer;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .download-btn:hover {
+            filter: brightness(1.06);
+            box-shadow: 0 10px 28px rgba(92, 225, 230, 0.34);
+        }
+
+        .download-btn:active {
+            transform: scale(0.985);
+        }
+
+        .secondary-link {
+            display: inline-block;
+            margin-top: 12px;
+            text-align: center;
+            font-size: 12.5px;
+            font-weight: 500;
+            color: var(--text-muted);
+            text-decoration: none;
+            transition: color 0.2s ease;
+        }
+
+        .secondary-link:hover {
+            color: var(--cyan);
+        }
+
+        /* =========================================================
+           Блок преимуществ «Почему LiCloud»
+           ========================================================= */
+        .features-section {
+            margin-bottom: 72px;
+        }
+
+        .section-heading {
+            font-size: clamp(24px, 4vw, 32px);
+            font-weight: 700;
+            letter-spacing: -0.025em;
+            color: var(--text-primary);
+            margin-bottom: 28px;
+        }
+
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .feature-card {
+            border-radius: 20px;
+            padding: 24px;
+        }
+
+        .feature-card .card-inner {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+        }
+
+        .feature-icon-box {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: rgba(92, 225, 230, 0.10);
+            border: 1px solid rgba(92, 225, 230, 0.24);
+            color: var(--cyan);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+
+        .feature-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 6px;
+            line-height: 1.35;
+        }
+
+        .feature-desc {
+            font-size: 14px;
+            line-height: 1.58;
+            color: var(--text-secondary);
+        }
+
+        /* =========================================================
+           Футер
+           ========================================================= */
+        .site-footer {
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
+            padding-top: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+
+        .footer-link {
+            color: var(--text-secondary);
+            text-decoration: none;
+            font-weight: 500;
+            transition: color 0.2s ease;
+        }
+
+        .footer-link:hover {
+            color: var(--cyan);
+        }
+
+        /* =========================================================
+           Адаптивность (планшеты и мобильные устройства)
+           ========================================================= */
+        @media (max-width: 960px) {
+            .downloads-grid {
+                grid-template-columns: 1fr;
+                max-width: 520px;
+                margin-left: auto;
+                margin-right: auto;
+                margin-bottom: 68px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 48px 16px 36px;
+            }
+
+            .hero {
+                margin-bottom: 40px;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .download-card {
+                padding: 24px;
+            }
+
+            .feature-card {
+                padding: 20px;
+            }
+
+            .site-footer {
+                justify-content: center;
+                text-align: center;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Фоновые мягкие свечения Chrome Ice -->
+    <div class="page-ambient" aria-hidden="true"></div>
+
+    <main class="container">
+        <!-- Шапка с текстовым логотипом и подписью релиза -->
+        <header class="hero">
+            <h1 class="wordmark" aria-label="LiCloud">
+                <span class="wordmark-li">Li</span><span class="wordmark-cloud">Cloud</span>
+            </h1>
+            <p class="release-subtitle">Релиз 2.0</p>
+        </header>
+
+        <!-- Блок скачивания: 3 активные карточки -->
+        <section class="downloads-grid" aria-label="Скачать LiCloud">
+
+            <!-- 1. Windows -->
+            <article id="card-windows" class="chrome-ice-card download-card">
+                <div class="card-inner">
+                    <div class="card-top-row">
+                        <div class="platform-icon-box" aria-hidden="true">
+                            <!-- SVG-иконка Windows -->
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M3 5.55 10.6 4.5v7.1H3V5.55zm0 12.9 7.6 1.05v-7.1H3v6.05zm8.55 1.18L21 21v-8.6h-9.45v7.23zm0-15.26v7.23H21V3l-9.45 1.37z"/>
+                            </svg>
+                        </div>
+                        <span id="badge-windows" class="detected-badge">Ваша платформа</span>
+                    </div>
+
+                    <h2 class="platform-title">Windows</h2>
+                    <p class="platform-desc">
+                        Десктопная версия для Windows. Синхронизация с телефоном по QR.
+                    </p>
+
+                    <div class="card-actions">
+                        <a href="https://github.com/girokira/LiCloudDesktop/releases/tag/2.0.0"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="download-btn">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Скачать для Windows</span>
+                        </a>
+                    </div>
+                </div>
+            </article>
+
+            <!-- 2. Android -->
+            <article id="card-android" class="chrome-ice-card download-card">
+                <div class="card-inner">
+                    <div class="card-top-row">
+                        <div class="platform-icon-box" aria-hidden="true">
+                            <!-- SVG-иконка Android -->
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M17.523 15.341a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm-11.046 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm11.405-6.02 1.997-3.46a.416.416 0 0 0-.152-.567.416.416 0 0 0-.568.152l-2.022 3.503C15.623 8.26 13.865 7.875 12 7.875s-3.623.385-5.137 1.074L4.841 5.446a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.567l1.997 3.46C2.688 11.186.343 14.658 0 18.761h24c-.344-4.103-2.688-7.575-6.118-9.44z"/>
+                            </svg>
+                        </div>
+                        <span id="badge-android" class="detected-badge">Ваша платформа</span>
+                    </div>
+
+                    <h2 class="platform-title">Android</h2>
+                    <p class="platform-desc">
+                        Мобильное приложение
+                    </p>
+
+                    <div class="card-actions">
+                        <a href="https://github.com/girokira/LiCloudAndroid/releases/tag/2.0.0"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="download-btn">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Скачать APK</span>
+                        </a>
+                    </div>
+                </div>
+            </article>
+
+            <!-- 3. iOS -->
+            <article id="card-ios" class="chrome-ice-card download-card">
+                <div class="card-inner">
+                    <div class="card-top-row">
+                        <div class="platform-icon-box" aria-hidden="true">
+                            <!-- SVG-иконка Apple -->
+                            <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M18.71 19.5c-.83 1.24-1.71 2.45-3.05 2.47-1.34.03-1.77-.79-3.29-.79-1.53 0-2 .77-3.27.82-1.31.05-2.3-1.32-3.14-2.53C4.25 17 2.94 12.45 4.7 9.39c.87-1.52 2.43-2.48 4.12-2.51 1.28-.02 2.5.87 3.29.87.78 0 2.26-1.07 3.81-.91.65.03 2.47.26 3.64 1.98-.09.06-2.17 1.28-2.15 3.81.03 3.02 2.65 4.03 2.68 4.04-.03.07-.42 1.44-1.38 2.83M15.97 6.33c.64-.78 1.08-1.86.96-2.94-.93.04-2.06.62-2.72 1.4-.58.68-1.1 1.78-.96 2.84 1.04.08 2.09-.52 2.72-1.3z"/>
+                            </svg>
+                        </div>
+                        <span id="badge-ios" class="detected-badge">Ваша платформа</span>
+                    </div>
+
+                    <h2 class="platform-title">iOS</h2>
+                    <p class="platform-desc">
+                        Мобильное приложение
+                    </p>
+
+                    <div class="card-actions">
+                        <a id="ios-install-btn"
+                           href="https://github.com/girokira/LiCloudIOS/releases/tag/beta"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="download-btn">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span id="ios-install-btn-text">Открыть релиз (.ipa)</span>
+                        </a>
+                        <a href="https://github.com/girokira/LiCloudIOS/releases/tag/beta"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="secondary-link">
+                            Скачать .ipa вручную (GitHub)
+                        </a>
+                    </div>
+                </div>
+            </article>
+
+        </section>
+
+        <!-- Блок преимуществ «Почему LiCloud» -->
+        <section class="features-section" aria-labelledby="features-heading">
+            <h2 id="features-heading" class="section-heading">Почему LiCloud</h2>
+
+            <div class="features-grid">
+
+                <!-- 1. Умное распознавание артистов и фитов -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                                <circle cx="9" cy="7" r="4"></circle>
+                                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Умное распознавание артистов и фитов</h3>
+                            <p class="feature-desc">
+                                Парсер автоматически отделяет участников фитов из названия и тегов, не разрывая известные дуэты. Можно в один тап перейти на страницу нужного исполнителя прямо из плеера.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 2. DJ-сведение -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="16 3 21 3 21 8"></polyline>
+                                <line x1="4" y1="20" x2="21" y2="3"></line>
+                                <polyline points="21 16 21 21 16 21"></polyline>
+                                <line x1="15" y1="15" x2="21" y2="21"></line>
+                                <line x1="4" y1="4" x2="9" y2="9"></line>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">DJ-сведение</h3>
+                            <p class="feature-desc">
+                                За несколько секунд до конца трека вторая дека автоматически запускает следующий и плавно сводит их.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 3. Полная автономность без подписок -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <path d="M9 12l2 2 4-4"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Полная автономность без подписок</h3>
+                            <p class="feature-desc">
+                                Треки сохраняются локально прямо на устройство вместе с обложками, метаданными и текстами. Никаких подписок и ограничений на офлайн.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 4. Синхронизация ПК и телефона по QR -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+                                <path d="M14 14h3v3h-3z"></path>
+                                <path d="M20 14v3h-3"></path>
+                                <path d="M14 20h7"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Синхронизация ПК и телефона по QR</h3>
+                            <p class="feature-desc">
+                                Мгновенный обмен медиатекой и треками между Windows и смартфоном по локальному Wi-Fi без облачных серверов и проводов.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 5. Умная волна и персональные рекомендации -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M2 12c2-4 4-4 6 0s4 4 6 0 4-4 6 0 2 2 2 0"></path>
+                                <path d="M2 17c2-3 4-3 6 0s4 3 6 0 4-3 6 0"></path>
+                                <path d="M2 7c2-3 4-3 6 0s4 3 6 0 4-3 6 0"></path>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Умная волна и персональные рекомендации</h3>
+                            <p class="feature-desc">
+                                Алгоритм учитывает историю прослушиваний, пропуски и время суток, подбирая свежие релизы за последний месяц и похожих артистов без VPN.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 6. Импорт плейлистов в один клик -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                                <polyline points="14 2 14 8 20 8"></polyline>
+                                <line x1="12" y1="18" x2="12" y2="12"></line>
+                                <polyline points="9 15 12 12 15 15"></polyline>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Импорт плейлистов в один клик</h3>
+                            <p class="feature-desc">
+                                Перенос подборок по прямой ссылке из Яндекс Музыки, YouTube и SoundCloud или через CSV — в общую медиатеку или в отдельный плейлист.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 7. Караоке-тексты и динамический цвет -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+                                <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+                                <line x1="12" y1="19" x2="12" y2="22"></line>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Караоке-тексты и динамический цвет</h3>
+                            <p class="feature-desc">
+                                Синхронизированные тексты песен с перемоткой по строкам и интерфейс, который подстраивает акценты под обложку текущего трека.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+                <!-- 8. Итоги прослушиваний (Wrapped) -->
+                <article class="chrome-ice-card feature-card">
+                    <div class="card-inner">
+                        <div class="feature-icon-box" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="18" y1="20" x2="18" y2="10"></line>
+                                <line x1="12" y1="20" x2="12" y2="4"></line>
+                                <line x1="6" y1="20" x2="6" y2="14"></line>
+                            </svg>
+                        </div>
+                        <div>
+                            <h3 class="feature-title">Итоги прослушиваний (Wrapped)</h3>
+                            <p class="feature-desc">
+                                Подробная статистика по времени суток, любимым жанрам, топ-артистам и трекам с экспортом готовой карточки.
+                            </p>
+                        </div>
+                    </div>
+                </article>
+
+            </div>
+        </section>
+
+        <!-- Лаконичный футер -->
+        <footer class="site-footer">
+            <span>LiCloud • 2.0</span>
+            <a href="https://t.me/licloud_dev"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="footer-link">
+                Telegram-канал @licloud_dev
+            </a>
+        </footer>
+    </main>
+
+    <!-- Автоопределение платформы и OTA-ссылка для iOS -->
+    <script>
+        // Можно указать прямой HTTPS URL до manifest.plist;
+        // если оставить пустым, используется manifest.plist рядом со страницей.
+        const IOS_MANIFEST_URL = '';
+
+        (function initLiCloudDownloadPage() {
+            try {
+                const ua = navigator.userAgent || '';
+                const platform = navigator.platform || '';
+                const isIOS = /iPhone|iPad|iPod/i.test(ua) ||
+                    (platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+                let detected = null;
+                if (/Android/i.test(ua)) {
+                    detected = 'android';
+                } else if (isIOS) {
+                    detected = 'ios';
+                } else if (/Windows|Win32|Win64/i.test(platform) || /Windows/i.test(ua)) {
+                    detected = 'windows';
+                }
+
+                // Подсветка карточки текущей платформы
+                if (detected) {
+                    const card = document.getElementById('card-' + detected);
+                    const badge = document.getElementById('badge-' + detected);
+                    if (card) card.classList.add('is-detected');
+                    if (badge) badge.classList.add('visible');
+                }
+
+                // На iOS по HTTPS переключаем основную кнопку на OTA itms-services://
+                if (isIOS && window.location.protocol === 'https:') {
+                    const iosBtn = document.getElementById('ios-install-btn');
+                    const iosBtnText = document.getElementById('ios-install-btn-text');
+
+                    if (iosBtn) {
+                        const manifestUrl = IOS_MANIFEST_URL ||
+                            new URL('manifest.plist', window.location.href).href;
+
+                        iosBtn.href = 'itms-services://?action=download-manifest&url=' +
+                            encodeURIComponent(manifestUrl);
+                        iosBtn.removeAttribute('target');
+                        iosBtn.removeAttribute('rel');
+
+                        if (iosBtnText) {
+                            iosBtnText.textContent = 'Установить на iPhone';
+                        }
+                    }
+                }
+            } catch (err) {
+                // Безопасно игнорируем ошибки окружения
+            }
+        })();
+    </script>
+</body>
+</html>
